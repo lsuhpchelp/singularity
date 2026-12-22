@@ -195,7 +195,7 @@ cd /work/path/to/dhydro/model
 Run the model with four MPI tasks:
 
 ``` bash
-srun -n 4 singularity exec --bind /work,/project \
+srun -n 4 --mpi=pmix singularity exec --bind /work,/project \
     /project/containers/images/delft3d4_142586.sif \
     /opt/142586/build_delft3d4/d_hydro/d_hydro \
     config_flow2d3d.xml
@@ -204,7 +204,7 @@ srun -n 4 singularity exec --bind /work,/project \
 Start with one MPI task when initially testing the model:
 
 ``` bash
-srun -n 1 singularity exec --bind /work,/project \
+srun -n 1 --mpi=pmix singularity exec --bind /work,/project \
     /project/containers/images/delft3d4_142586.sif \
     /opt/142586/build_delft3d4/d_hydro/d_hydro \
     config_flow2d3d.xml
@@ -225,7 +225,7 @@ cd /work/path/to/wave/model
 Run WAVE:
 
 ``` bash
-srun -n 1 singularity exec --bind /work,/project \
+srun -n 1 --mpi=pmix singularity exec --bind /work,/project \
     /project/containers/images/delft3d4_142586.sif \
     /opt/142586/build_delft3d4/wave/wave_exe \
     S3.mdw
@@ -241,7 +241,8 @@ For a basic single-process test, navigate to the directory containing
 `FlowFM.mdu` and run:
 
 ``` bash
-singularity exec --bind /work,/project \
+srun --ntasks=1 --mpi=pmix \
+	singularity exec --bind /work,/project \
     /project/containers/images/delft3dfm_r142632.sif \
     dflowfm --autostartstop FlowFM.mdu
 ```
@@ -267,7 +268,7 @@ directory containing the corresponding model input files.
 ### D-HYDRO
 
 ``` bash
-srun -n 4 singularity exec --bind /work,/project \
+srun -n 4 --mpi=pmix singularity exec --bind /work,/project \
     /project/containers/images/delft3d4_142586.sif \
     /opt/142586/build_delft3d4/d_hydro/d_hydro \
     config_flow2d3d.xml
@@ -276,7 +277,7 @@ srun -n 4 singularity exec --bind /work,/project \
 ### WAVE
 
 ``` bash
-srun -n 1 singularity exec --bind /work,/project \
+srun -n 1 --mpi=pmix singularity exec --bind /work,/project \
     /project/containers/images/delft3d4_142586.sif \
     /opt/142586/build_delft3d4/wave/wave_exe \
     S3.mdw
@@ -287,7 +288,7 @@ srun -n 1 singularity exec --bind /work,/project \
 For a single-process run:
 
 ``` bash
-singularity exec --bind /work,/project \
+srun -n 8 --mpi=pmix singularity exec --bind /work,/project \
     /project/containers/images/delft3dfm_r142632.sif \
     dflowfm --autostartstop FlowFM.mdu
 ```
@@ -313,7 +314,7 @@ Create a file named `submit_dhydro.sh`:
 #SBATCH --ntasks=16
 #SBATCH --cpus-per-task=1
 #SBATCH --time=48:00:00
-#SBATCH -A loni_loniadmin1
+#SBATCH -A <your_allocation>
 #SBATCH -p workq
 #SBATCH --output=logs/dhydro_%j.out
 #SBATCH --error=logs/dhydro_%j.err
@@ -322,7 +323,7 @@ set -euo pipefail
 
 CONTAINER=/project/containers/images/delft3d4_142586.sif
 
-MODEL_DIR=/work/kasetti/path/to/dhydro/model
+MODEL_DIR=/path/to/dhydro/model
 INPUT=config_flow2d3d.xml
 
 EXEC=/opt/142586/build_delft3d4/d_hydro/d_hydro
@@ -342,6 +343,7 @@ echo "======================================"
 srun --ntasks="$SLURM_NTASKS" \
      --cpus-per-task=1 \
      --cpu-bind=cores \
+     --mpi=pmix \
      singularity exec \
          --bind /work,/project \
          "$CONTAINER" \
@@ -384,7 +386,7 @@ Create a file named `submit_wave.sh`:
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --time=48:00:00
-#SBATCH -A loni_loniadmin1
+#SBATCH -A <your_allocation>
 #SBATCH -p workq
 #SBATCH --output=logs/wave_%j.out
 #SBATCH --error=logs/wave_%j.err
@@ -393,12 +395,14 @@ set -euo pipefail
 
 CONTAINER=/project/containers/images/delft3d4_142586.sif
 
-MODEL_DIR=/work/kasetti/path/to/wave/model
+#Directory where you have input .mdw files
+MODEL_DIR=/path/to/wave/model
 INPUT=S3.mdw
 
 EXEC=/opt/142586/build_delft3d4/wave/wave_exe
 
 module purge
+module load openmpi/4.1.6/intel-2021.5.0
 
 cd "$MODEL_DIR"
 
@@ -409,6 +413,9 @@ echo "Start time: $(date)"
 echo "======================================"
 
 srun --ntasks=1 \
+     --cpus-per-task=1 \
+     --cpu-bind=cores \
+     --mpi=pmix \
      singularity exec \
          --bind /work,/project \
          "$CONTAINER" \
@@ -482,7 +489,8 @@ set -euo pipefail
 
 CONTAINER=/project/containers/images/delft3dfm_r142632.sif
 
-BASE=/work/kasetti/lsuHPC/Delft3dFM/con_muddy/Project1.dsproj_data/FlowFM
+#Directory where you have input .mdu files
+BASE=/path/to/directory/with/mdu
 
 INPUT_DIR="${BASE}/input"
 PARTITION_ROOT="${BASE}/partitioned"
@@ -567,7 +575,7 @@ generates a different naming convention.
 For example, to inspect the 16-rank partition directory:
 
 ``` bash
-cd /work/kasetti/lsuHPC/Delft3dFM/con_muddy/Project1.dsproj_data/FlowFM/partitioned/16_ranks
+cd /path/to/directory/with/mduz/partitioned/16_ranks
 ```
 
 List partitioned MDU files:
@@ -606,7 +614,7 @@ Create a file named `run_dflowfm.sh`:
 #SBATCH --ntasks=16
 #SBATCH --cpus-per-task=1
 #SBATCH --time=48:00:00
-#SBATCH -A loni_loniadmin1
+#SBATCH -A <your_allocation>
 #SBATCH -p workq
 #SBATCH --output=logs/slurm_%j.out
 #SBATCH --error=logs/slurm_%j.err
@@ -615,7 +623,8 @@ set -euo pipefail
 
 CONTAINER=/project/containers/images/delft3dfm_r142632.sif
 
-BASE=/work/kasetti/lsuHPC/Delft3dFM/con_muddy/Project1.dsproj_data/FlowFM
+#Directory where you have input .mdu files
+BASE=/path/to/directory/with/mdu
 
 RANKS=${SLURM_NTASKS}
 
@@ -667,6 +676,7 @@ set +e
 
 /usr/bin/time -v -o "${RESULT_DIR}/time_${RANKS}.txt" \
     srun --exact \
+		--mpi=pmix \
         -n "$RANKS" \
         --cpus-per-task=1 \
         --cpu-bind=cores \
